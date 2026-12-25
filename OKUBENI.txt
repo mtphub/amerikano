@@ -1,0 +1,13 @@
+﻿AMERİKANO SKOR TUTUCU
+
+Denemek için: index.html dosyasına çift tıkla.
+
+Herkese açmak için: bu klasördeki dosyaların tamamını https kullanan herhangi
+bir statik site barındırma hizmetine yükle ve bağlantıyı paylaş. Sunucu veya
+veritabanı gerekmez. Sayfa bir kez açıldıktan sonra internetsiz de çalışır.
+
+Kayıtlar: her kullanıcının oyunları yalnızca kendi tarayıcısında durur.
+Tarayıcı verileri temizlenirse silinir. "Geçmiş" sayfasındaki "Yedeği kopyala"
+ile yedek alınabilir ve başka cihaza taşınabilir.
+
+Yazı tipi (Manrope) Google Fonts'tan yüklenir.
