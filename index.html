@@ -301,7 +301,7 @@ const keep=(k,v)=>{try{localStorage.setItem('amerikano-genel.'+k,JSON.stringify(
 let games=read('games',{}),dirty=new Set(read('dirty',[])),gone=new Set(read('gone',[])),del=new Set(read('del',[]));
 let view='setup',cur=null,hand=null,win=null,seats=null;
 let showDeal=read('dagitan',true);
-let setup=read('setup',{n:4,names:[],show:false});
+let setup=read('setup',{n:4,names:[],show:false});if(!(setup.n>=4))setup.n=4;
 let col=null,state='wait';
 const busy=new Set();
 
@@ -445,7 +445,7 @@ function reseat(g,s){
   for(const i in g.hands)g.hands[i]=s.map(k=>g.hands[i][k]);
 }
 function drawSetup(){
-  $('count').innerHTML=[2,3,4,5,6].map(n=>`<button data-n="${n}" aria-pressed="${n===setup.n}">${n} kişi</button>`).join('');
+  $('count').innerHTML=[4,5,6].map(n=>`<button data-n="${n}" aria-pressed="${n===setup.n}">${n} kişi</button>`).join('');
   $('names').innerHTML=Array.from({length:setup.n},(_,i)=>`<div><span class="dot">${i+1}</span><input type="text" id="name-${i}" list="known" maxlength="16" autocomplete="off" aria-label="${i+1}. oyuncu" placeholder="${i+1}. oyuncu" value="${esc(setup.names[i]||'')}">${arrows(i,setup.n)}</div>`).join('');
   $('set-show').checked=setup.show;drawFirst();
 }
@@ -522,6 +522,30 @@ function mark(){
   });
 }
 function fail(id,m){$(id).textContent=m;$(id).hidden=false}
+/* Zafer sesi: dosya indirmeden, notalar tarayıcıda üretilir. [saniye, süre, frekanslar] */
+let sesC=null,sesG=null;
+function fanfar(c){
+  const t0=c.currentTime+.08,out=c.createGain(),lp=c.createBiquadFilter();
+  out.gain.value=.5;lp.type='lowpass';lp.frequency.value=3200;lp.connect(out);out.connect(c.destination);
+  const nota=(t,d,f,tip,v)=>{
+    const o=c.createOscillator(),g=c.createGain();
+    o.type=tip;o.frequency.value=f;o.connect(g);g.connect(lp);
+    g.gain.setValueAtTime(0,t0+t);g.gain.linearRampToValueAtTime(v,t0+t+.02);
+    g.gain.setValueAtTime(v,t0+t+d*.5);g.gain.exponentialRampToValueAtTime(.001,t0+t+d);
+    o.start(t0+t);o.stop(t0+t+d+.02);
+  };
+  for(const[t,d,fs]of[[0,.2,[392,523.25]],[.17,.2,[392,523.25]],[.34,.2,[392,523.25]],[.51,.42,[523.25,659.25]],[.88,.24,[440,587.33]],[1.08,1.7,[523.25,659.25,783.99]]])
+    for(const f of fs){nota(t,d,f,'sawtooth',.13);nota(t,d,f/2,'triangle',.12)}
+  [1046.5,1318.5,1568,2093,2637,3136].forEach((f,i)=>nota(1.2+i*.09,.7,f,'sine',.09));
+  return out;
+}
+function sesCal(){
+  try{
+    sesSus();sesC??=new(window.AudioContext||window.webkitAudioContext)();
+    sesC.resume().then(()=>{if($('party').open){sesSus();sesG=fanfar(sesC)}}).catch(()=>{});
+  }catch{}
+}
+function sesSus(){if(sesG){sesG.gain.setTargetAtTime(0,sesC.currentTime,.05);sesG=null}}
 function party(){
   const g=games[cur],w=winners(g),t=totals(g);
   $('who-sub').textContent=w.length>1?'Berabere kazananlar':'Kazanan';
@@ -529,6 +553,7 @@ function party(){
   $('rank').innerHTML=g.players.map((p,i)=>[p,t[i]]).sort((a,b)=>a[1]-b[1]).map(([p,v])=>`<li><span>${esc(p)}</span><span>${num(v)}</span></li>`).join('');
   $('rain').innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${Math.random()*96}%;font-size:${26+Math.random()*36}px;color:${['var(--on)','var(--bg)','var(--ink)','var(--tint)'][i%4]};--t:${Math.random()*720-360}deg;animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*1.2}s">${'♥♠♦♣'[i%4]}\uFE0E</i>`).join('');
   if(!$('party').open)$('party').showModal();
+  sesCal();
 }
 
 /* Olaylar */
@@ -592,6 +617,7 @@ $('sheet').querySelector('form').onsubmit=e=>{
 $('s-close').onclick=()=>$('sheet').close();
 $('s-clear').onclick=()=>{const g=games[cur];delete g.hands[hand];save(g);$('sheet').close();render()};
 $('sheet').onclose=()=>{if(!$('sheet').open)hand=null};
+$('party').onclose=()=>{if(!$('party').open)sesSus()};
 $('y-table').onclick=()=>$('party').close();
 $('y-again').onclick=()=>{$('party').close();const g=games[cur];begin([...g.players],g.show,dealer(g,13))};
 $('list').onclick=e=>{
